@@ -1,5 +1,7 @@
 # Filesystem-OFS
 
+> **Provider format boundary.** OFS owns DOS0 (standard), DOS2 (international), DOS4 (directory cache) and DOS6 (long names) as native format modes of one provider. The corresponding FFS modes are out of scope. Native format selection does not imply that all operations in every mode are complete.
+
 ## 1. Purpose and format scope
 
 Amiga Original File System (DOS0, DOS2, DOS4 and DOS6), distinct from FFS. This repository owns the format-specific implementation of `OFS.so` for InfiltratorOS.
