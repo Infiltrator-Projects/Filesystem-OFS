@@ -1,5 +1,7 @@
 # AmigaDOS OFS firmware reader and UEFI driver
 
+> **Historical firmware implementation.** The current production provider is `OFS.so` with its Common V2 freestanding profile. This document records the earlier standalone firmware architecture; do not deploy it as an alternative runtime. See the [current provider](../../../../README.md).
+
 **Owner: Filesystems.** Boot never embeds or compiles OFS algorithms.
 
 This directory contains two distinct layers:
