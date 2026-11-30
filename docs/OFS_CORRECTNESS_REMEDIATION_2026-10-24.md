@@ -1,7 +1,7 @@
 # OFS specification conformance: verified findings and remediation register
 
 Date: 24 October 2026  
-Status: **OPEN — documentation-first record**. Recorded before remediation changes.  
+Status at 24 October 2026: **OPEN — documentation-first record**. Historical pre-remediation evidence, not the current issue register; see [current provider](../README.md).  
 Baseline: Filesystems `main` commit `92e1a43f61e1b6964224791ed5514355ff41bd15`; Linux `ofs.ko`, image formatter, and experimental EFI OFS reader are separate qualification surfaces.
 
 ## Authority and interpretation
