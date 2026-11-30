@@ -1,5 +1,13 @@
 # Amiga filesystem architecture
 
+## Current provider contract
+
+The five independent Amiga providers are OFS (DOS0/2/4/6), FFS (DOS1/3/5/7), SFS, SFS2 and PFS3. Native disk identifiers and compatibility modes remain inside their owning provider. InfiltratorOS consumes the corresponding Common V2 shared object, not a per-format kernel, EFI or FUSE driver; actual hosted and freestanding capabilities are independently qualified. See the [OFS provider overview](../README.md), [FFS](https://github.com/Infiltrator-Projects/Filesystem-FFS), [SFS](https://github.com/Infiltrator-Projects/Filesystem-SFS), [SFS2](https://github.com/Infiltrator-Projects/Filesystem-SFS2) and [PFS3](https://github.com/Infiltrator-Projects/Filesystem-PFS3).
+
+## Historical architecture and experiments
+
+The remaining sections preserve the earlier Linux/EFI development architecture, test evidence and formatter experiments. They are not current installation instructions or capability claims.
+
 Filesystems maintains five independent canonical Amiga filesystem
 implementations:
 
