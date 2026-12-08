@@ -3,6 +3,7 @@
 # OFS source-owned package/release, independent of Python.
 set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
+caller=$(pwd -P)
 cd "$root"
 package=infiltrator-filesystem-ofs
 module=OFS.so
@@ -132,7 +133,9 @@ install_native() {
   if [[ $profile == aggressive ]]; then version_suffix='+native1'; fi
   local filename="$package"_"$version$version_suffix"_amd64.deb
   local target_dir="$work"
-  if ((build_only)); then target_dir=$(realpath -m "$output"); fi
+  if ((build_only)); then
+    case $output in /*) target_dir=$(realpath -m "$output");; *) target_dir=$(realpath -m "$caller/$output");; esac
+  fi
   mkdir -p "$target_dir"
   local target="$target_dir/$filename"
   build_deb "$profile" "$target"
