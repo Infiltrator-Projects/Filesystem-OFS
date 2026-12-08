@@ -6,7 +6,8 @@ import subprocess
 import sys
 import tempfile
 
-import build as fsbuild
+from types import SimpleNamespace
+fsbuild = SimpleNamespace(REPO='Filesystem-OFS', NAME='OFS.so', PDF=Path('docs/OFS.pdf'), PACKAGE='infiltrator-filesystem-ofs')
 
 if os.geteuid() != 0:
     raise SystemExit("Run this isolated dpkg integration test as root")

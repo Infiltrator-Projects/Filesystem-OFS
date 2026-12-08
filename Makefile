@@ -8,7 +8,6 @@ READER := $(OFS)/efi/reader.c
 MODULE := $(OFS)/module/ofs_common.c $(OFS)/module/ofs_memory.c
 INC := -I$(OFS)/core -I$(OFS)/efi -I$(OFS)/module -Isrc/infiltratr-common/include -Inative/include
 OUT ?= build
-PYTHON ?= python3
 HEADERS := $(wildcard $(OFS)/core/*.h $(OFS)/module/*.h $(OFS)/efi/*.h $(OFS)/defrag/*.h native/include/infiltratr/fs/*.h) $(COMMON_HEADER)
 
 .PHONY: all test check release native clean
@@ -16,8 +15,8 @@ all: $(OUT)/OFS.so
 $(OUT):
 	mkdir -p "$(OUT)"
 
-$(OUT)/OFS.so: $(CORE) $(ENGINE) $(MODULE) $(HEADERS) Makefile standalone/build.py | $(OUT)
-	CC="$(CC)" $(PYTHON) standalone/build.py --profile portable --output "$@"
+$(OUT)/OFS.so: $(CORE) $(ENGINE) $(MODULE) $(HEADERS) Makefile standalone/build.sh | $(OUT)
+	CC="$(CC)" bash standalone/build.sh --profile portable --output "$@"
 
 $(OUT)/ofs-module-test: tests/ofs_dropin_module_test.c $(OUT)/OFS.so $(HEADERS) Makefile | $(OUT)
 	$(CC) $(CFLAGS) $(INC) $< $(OUT)/OFS.so -Wl,-rpath,'$$ORIGIN' -o "$@"
@@ -48,13 +47,13 @@ test: $(OUT)/OFS.so $(OUT)/ofs-module-test $(OUT)/ofs-reader-test $(OUT)/ofs-cor
 	! readelf -d $(OUT)/OFS.so | grep -q '[(]NEEDED[)]'
 
 check: test
-	$(PYTHON) standalone/build.py --output $(OUT)/OFS.so --inspect-only
+	bash standalone/build.sh --output $(OUT)/OFS.so --inspect-only
 
 native:
-	$(PYTHON) standalone/build.py --profile aggressive --output build-native/OFS.so --check
+	bash standalone/build.sh --profile aggressive --output build-native/OFS.so
 
 release:
-	$(PYTHON) standalone/release.py release
+	bash standalone/release.sh release
 
 ifneq ($(wildcard scripts/build-ofs-efi.sh),)
 .PHONY: efi

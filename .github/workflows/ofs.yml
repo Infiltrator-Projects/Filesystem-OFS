@@ -33,11 +33,11 @@ jobs:
         run: |
           set -euo pipefail
           test "$(find dist -maxdepth 1 -type f | wc -l)" -eq 2
-          python3 tests/check-package.py dist/*.deb --profile portable
+          bash standalone/check-package.sh dist/*.deb --profile portable
           sudo python3 standalone/check-documentation-upgrade.py dist/*.deb
           bash dist/*.run --help
           bash dist/*.run --profile aggressive --build-only --output build/native-package
-          python3 tests/check-package.py build/native-package/*.deb --profile aggressive
+          bash standalone/check-package.sh build/native-package/*.deb --profile aggressive
           dpkg-deb -x build/native-package/*.deb build/native-payload
       - name: Compare kernel and initramfs bytes through both packaged V2 providers
         run: |
