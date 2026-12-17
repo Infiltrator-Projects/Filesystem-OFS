@@ -13,16 +13,13 @@ jobs:
     runs-on: [self-hosted, Linux, X64, linux-native]
     timeout-minutes: 30
     steps:
-      - name: Prepare isolated Ubuntu build environment
-        shell: bash
-        run: |
-          set -euo pipefail
-          export DEBIAN_FRONTEND=noninteractive
-          apt-get update
-          apt-get install -y ca-certificates sudo git curl jq gh unzip zip xz-utils build-essential
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       - name: Install build prerequisites
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends build-essential binutils python3 dpkg-dev cmake libssl-dev busybox-static cpio
+        run: |
+          for p in build-essential binutils python3 dpkg-dev cmake libssl-dev busybox-static cpio; do
+            status=$(dpkg-query -W -f='${Status}' "$p" 2>/dev/null || true)
+            [[ "$status" == 'install ok installed' ]] || { echo "::error::Missing native prerequisite $p"; exit 1; }
+          done
       - name: Qualify Common V2 filesystem API and native reader
         run: make check
       - name: Build the source archive with upstream Common
@@ -41,7 +38,7 @@ jobs:
           set -euo pipefail
           test "$(find dist -maxdepth 1 -type f | wc -l)" -eq 2
           bash standalone/check-package.sh dist/*.deb --profile portable
-          sudo python3 standalone/check-documentation-upgrade.py dist/*.deb
+          python3 standalone/check-documentation-upgrade.py dist/*.deb
           bash dist/*.run --help
           bash dist/*.run --profile aggressive --build-only --output build/native-package
           bash standalone/check-package.sh build/native-package/*.deb --profile aggressive
@@ -63,11 +60,6 @@ jobs:
           path: dist/*
           if-no-files-found: error
           retention-days: 14
-    container:
-      image: ubuntu:24.04
-    defaults:
-      run:
-        shell: bash
   publish:
     needs: ofs-so
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
