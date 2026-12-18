@@ -10,9 +10,16 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'push' || github.event_name == 'pull_request' }}
 jobs:
   ofs-so:
-    runs-on: [self-hosted, Linux, X64, linux-native]
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
+      - name: Prepare hosted build prerequisites
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo install -d -m 1777 /Temporary
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends build-essential binutils python3 dpkg-dev cmake libssl-dev busybox-static cpio
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       - name: Install build prerequisites
         run: |
