@@ -37,27 +37,27 @@ jobs:
           branch="import/canonical-ofs-engine-20261029"
           expected="98ec439fbeeb49c2eb9acf90cd726d76ef9d1d4d"
           tag="archive/2026-11-01/superseded/ofs-import-${expected:0:12}"
-          merged=$(gh api "repos/$GH_REPO/pulls/1" --jq '.merged')
+          merged=$(gh api "repos/$GH_REPO/pulls/1" --template '{{.merged}}')
           [[ "$merged" == "true" ]] || { echo "PR #1 is not merged; keeping branch"; exit 1; }
-          open_heads=$(gh api --paginate "repos/$GH_REPO/pulls?state=open&per_page=100" --jq '.[].head.ref')
+          open_heads=$(gh api --paginate "repos/$GH_REPO/pulls?state=open&per_page=100" --template '{{range .}}{{println .head.ref}}{{end}}')
           if grep -Fxq -- "$branch" <<<"$open_heads"; then
             echo "An open PR uses the branch; keeping it"
             exit 0
           fi
-          current=$(gh api "repos/$GH_REPO/git/ref/heads/$branch" --jq '.object.sha' 2>/dev/null) || {
+          current=$(gh api "repos/$GH_REPO/git/ref/heads/$branch" --template '{{.object.sha}}' 2>/dev/null) || {
             echo "Branch no longer exists; nothing to do"
             exit 0
           }
           if [[ "$current" != "$expected" ]]; then
             echo "Branch moved; keeping it"; exit 1
           fi
-          actual=$(gh api "repos/$GH_REPO/git/ref/tags/$tag" --jq '.object.sha' 2>/dev/null) || actual=""
+          actual=$(gh api "repos/$GH_REPO/git/ref/tags/$tag" --template '{{.object.sha}}' 2>/dev/null) || actual=""
           if [[ -z "$actual" ]]; then
             gh api -X POST "repos/$GH_REPO/git/refs" -f ref="refs/tags/$tag" -f sha="$expected" >/dev/null
-            actual=$(gh api "repos/$GH_REPO/git/ref/tags/$tag" --jq '.object.sha')
+            actual=$(gh api "repos/$GH_REPO/git/ref/tags/$tag" --template '{{.object.sha}}')
           fi
           [[ "$actual" == "$expected" ]] || { echo "Archive mismatch; keeping branch"; exit 1; }
-          still=$(gh api "repos/$GH_REPO/git/ref/heads/$branch" --jq '.object.sha')
+          still=$(gh api "repos/$GH_REPO/git/ref/heads/$branch" --template '{{.object.sha}}')
           [[ "$still" == "$expected" ]] || { echo "Branch moved; keeping branch"; exit 1; }
           gh api -X DELETE "repos/$GH_REPO/git/refs/heads/$branch"
           echo "Original OFS history preserved: refs/tags/$tag"
