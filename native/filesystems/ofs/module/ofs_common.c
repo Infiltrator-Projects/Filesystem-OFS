@@ -1078,6 +1078,27 @@ static const IfsFsCoreOpsV2 core_v2={
     .read=guarded_read_file,.write=guarded_write_file,.create=guarded_create_path,
     .remove=guarded_remove_path,.rename=guarded_rename_path,.truncate=guarded_resize_path
 };
+/* Describe the canonical hosted format. Formatting still checks
+ * the actual host layout, sector size, alignment and write lease. */
+static int default_format_profile(IfsFsFormatProfileV2 *p)
+{
+    if(!p || p->structure_bytes<sizeof(*p))return IFS_FS_INVALID;
+    *p=(IfsFsFormatProfileV2){
+        .structure_bytes=sizeof(*p),.flags=IFS_FS_FORMAT_ACCEPTS_LABEL|IFS_FS_FORMAT_REQUIRE_CHECK,
+        .format_variant=0u,.probe_variant=0u,
+        .exact_block_bytes=0u,.layout=IFS_FS_LAYOUT_MULTI_EXTENT,
+        .minimum_bytes=UINT64_C(512)*1024u,
+        .recommended_bytes=UINT64_C(16)*1024u*1024u,
+        .maximum_bytes=UINT64_C(2048)*1024u*1024u
+    };
+    return IFS_FS_OK;
+}
+static const IfsFsFormatProfileOpsV2 format_profile_group={
+    .header={IFS_FS_GROUP_ABI_V2,sizeof(IfsFsFormatProfileOpsV2),
+             IFS_FS_GROUP_FORMAT_PROFILE,0u,IFS_FS_FORMAT_PROFILE_DEFAULT},
+    .get_default=default_format_profile
+};
+
 static const IfsFsVolumeOpsV2 volume_v2={
     .header={IFS_FS_GROUP_ABI_V2,sizeof(IfsFsVolumeOpsV2),
        IFS_FS_GROUP_VOLUME,0u,
@@ -1090,6 +1111,7 @@ static const IfsFsGroupHeaderV2 *query_v2(
     uint32_t id,uint32_t low,uint32_t high){
     if(low>IFS_FS_GROUP_ABI_V2||high<IFS_FS_GROUP_ABI_V2)return NULL;
     if(id==IFS_FS_GROUP_CORE)return &core_v2.header;
+    if (id == IFS_FS_GROUP_FORMAT_PROFILE) return &format_profile_group.header;
     if(id==IFS_FS_GROUP_VOLUME)return &volume_v2.header;
     if(id==IFS_FS_GROUP_DEFRAG)return &map_v2.header;
     if(id==IFS_FS_GROUP_ALLOCATION)return &allocation_v2.header;
@@ -1099,7 +1121,8 @@ static const IfsFsModuleApiV2 api_v2={
     IFS_FS_COMMON_ABI_V2,sizeof(IfsFsModuleApiV2),"ofs",
     IFS_FS_PROFILE_HOSTED|IFS_FS_PROFILE_FREESTANDING|IFS_FS_PROFILE_FIRMWARE,
     IFS_FS_GROUP_BIT(IFS_FS_GROUP_CORE)|
-        IFS_FS_GROUP_BIT(IFS_FS_GROUP_VOLUME)|
+        IFS_FS_GROUP_BIT(IFS_FS_GROUP_VOLUME)
+        | IFS_FS_GROUP_BIT(IFS_FS_GROUP_FORMAT_PROFILE)|
         IFS_FS_GROUP_BIT(IFS_FS_GROUP_DEFRAG)|
         IFS_FS_GROUP_BIT(IFS_FS_GROUP_ALLOCATION),query_v2
 };

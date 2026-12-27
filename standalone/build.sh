@@ -31,11 +31,11 @@ inspect() {
 output=$(realpath -m "$output")
 if ((inspect_only)); then inspect "$output"; exit 0; fi
 [[ ! -L /Temporary ]]
-if [[ ! -d /Temporary ]]; then
-  if ((EUID == 0)); then install -d -m 1777 /Temporary; else sudo install -d -m 1777 /Temporary; fi
-fi
-[[ -w /Temporary ]]
-work=$(mktemp -d /Temporary/ofs.XXXXXXXX)
+# A compiler should never request administrative access to create scratch space.
+scratch=/Temporary
+if [[ ! -d "$scratch" || ! -w "$scratch" ]]; then scratch=${TMPDIR:-/tmp}; fi
+[[ "$scratch" == /* && -d "$scratch" && -w "$scratch" ]]
+work=$(mktemp -d -- "$scratch/ofs.XXXXXXXX")
 export TMPDIR="$work" TMP="$work" TEMP="$work"
 trap 'rm -rf -- "$work"' EXIT
 bash "$root/standalone/prepare-common.sh"
