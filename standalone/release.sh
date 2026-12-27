@@ -58,7 +58,7 @@ build_deb() {
   mkdir -p "$stage/System/Filesystems" "$stage/System/Resources/Documentation" "$stage/DEBIAN"
   local so="$stage/System/Filesystems/$module"
   bash standalone/build.sh --profile "$profile" --output "$so"
-  bash standalone/embed-firmware.sh "$so"
+  bash tests/check-single-driver.sh "$so"
   bash standalone/build.sh --inspect-only --output "$so"
   c++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror standalone/manual.cpp -o "$work/ofs-manual"
   local pdf="$stage/System/Resources/Documentation/$repository.pdf"

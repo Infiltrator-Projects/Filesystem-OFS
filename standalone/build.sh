@@ -48,7 +48,7 @@ else
 fi
 cc=$(command -v "${CC:-cc}")
 "$cc" "${flags[@]}" -I"$base/module" -I"$base/core" -I"$base/efi" -I"$root/src/infiltratr-common/include" -I"$root/native/include" \
-  -nostdlib -shared -Wl,-Bsymbolic -Wl,-z,defs -Wl,-z,relro -Wl,-z,now -Wl,-z,noexecstack \
+  -mgeneral-regs-only -fcf-protection=none -nostdlib -shared -Wl,-z,nopack-relative-relocs,-z,noexecstack,-z,max-page-size=4096 -Wl,-Bsymbolic -Wl,-z,defs -Wl,-z,relro -Wl,-z,now -Wl,-z,noexecstack \
   -o "$work/OFS.so" "$base/module/ofs_common.c" "$base/module/ofs_memory.c" \
   "$base/core/ofs_core.c" "$base/core/ofs_primitives.c" "$base/core/ofs_volume.c" "$base/core/ofs_nodes.c" \
   "$base/core/ofs_files.c" "$base/core/ofs_namespace.c" "$base/core/ofs_check.c" "$base/core/ofs_strings.c" "$base/core/ofs_cache.c"

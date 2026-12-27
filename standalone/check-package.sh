@@ -71,7 +71,7 @@ mapfile -t known < <(printf '%s\n' "${expected[@]}" | LC_ALL=C sort)
   echo 'Unexpected or missing filesystem package payload' >&2; exit 1;
 }
 bash "$root/standalone/build.sh" --inspect-only --output "$so"
-readelf -SW "$so" | grep -F ".infiltrator_boot" >/dev/null
+bash "$(dirname "$0")/../tests/check-single-driver.sh" "$so"
 if [[ "$profile" == aggressive ]]; then
   [[ "$(dpkg-deb -f "$package" X-Infiltrator-Cflags)" == *"-O3 -march=native -mtune=native -flto=auto"* ]]
   [[ "$(dpkg-deb -f "$package" X-Infiltrator-LTO)" == enabled ]]
