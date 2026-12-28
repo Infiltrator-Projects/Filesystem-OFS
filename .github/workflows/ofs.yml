@@ -58,7 +58,10 @@ jobs:
           python3 tests/fetch-oracle.py --output "$work/oracle"
           dpkg-deb -x dist/*.deb "$work/portable"
           sha256sum "$work/portable/System/Filesystems/OFS.so"
+          cc -std=c11 -O2 -Wall -Wextra -Werror -Isrc/infiltratr-common/include \
+            tests/ofs_v2_relocation_test.c -ldl -o "$work/geometry"
           for root in "$work/portable" build/native-payload; do
+            "$work/geometry" "$root/System/Filesystems/OFS.so"
             bash tests/test-ofs-media.sh "$root/System/Filesystems/OFS.so" \
               "$work/oracle/amitools-0.8.1" "$work/vmlinuz" "$work/initramfs"
           done

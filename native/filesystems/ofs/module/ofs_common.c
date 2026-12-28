@@ -52,7 +52,23 @@ static int host_read(void *context,uint64_t at,void *data,uint32_t bytes) {
     return ifs_fs_host_read_bytes_v2(context,at,data,bytes)==IFS_FS_OK ? 0 : -1;
 }
 static int host_write(void *context,uint64_t at,const void *data,uint32_t bytes) {
-    return ifs_fs_host_write_bytes_v2(context,at,data,bytes)==IFS_FS_OK ? 0 : -1;
+    const IfsFsHostRuntimeV2 *h=context;
+    /* On 512e media a logical-sector write may straddle the publication
+     * boundary with a neighbour. Use the Common V2 sector adapter with
+     * a whole physical transfer unit for the duration of this write.
+     * The original host geometry remains visible to probe and format. */
+    if(h->physical_sector_bytes>h->logical_sector_bytes &&
+       h->physical_sector_bytes<=4096u &&
+       h->maximum_transfer_bytes>=h->physical_sector_bytes &&
+       h->volume_bytes%h->physical_sector_bytes==0u) {
+        IfsFsHostRuntimeV2 aligned={0};
+        size_t n=h->structure_bytes<sizeof(aligned)?h->structure_bytes:sizeof(aligned);
+        memcpy(&aligned,h,n);
+        aligned.structure_bytes=(uint32_t)n;
+        aligned.logical_sector_bytes=h->physical_sector_bytes;
+        return ifs_fs_host_write_bytes_v2(&aligned,at,data,bytes)==IFS_FS_OK ? 0 : -1;
+    }
+    return ifs_fs_host_write_bytes_v2(h,at,data,bytes)==IFS_FS_OK ? 0 : -1;
 }
 static int host_flush(void *context) {
     const IfsFsHostRuntimeV2 *h=context;
@@ -186,15 +202,16 @@ static int guarded_probe(const IfsFsHostRuntimeV2 *h, uint32_t *variant)
     return v2_leave_operation(probe(h,variant));
 }
 
-/* One complete filesystem block must be published without a partial
- * physical sector update. Directory-cache and long-name metadata stay
- * attached to their original file header throughout relocation. */
+/* The root and file header each fit within one complete physical
+ * transfer. Smaller OFS blocks share a sector with unrelated live
+ * blocks, which must survive every write and every recovery barrier. */
 static int compatible_relocation(const OfsFs *f,const IfsFsHostRuntimeV2 *h)
 {
     return (f->variant==0u || f->variant==2u || f->variant==4u || f->variant==6u) &&
-           f->block_bytes>=512u && f->block_bytes<=4096u &&
-           f->block_bytes==h->logical_sector_bytes &&
-           f->block_bytes==h->physical_sector_bytes;
+           f->block_bytes>=512u && h->physical_sector_bytes<=4096u &&
+           h->physical_sector_bytes%f->block_bytes==0u &&
+           h->maximum_transfer_bytes>=h->physical_sector_bytes &&
+           h->volume_bytes%h->physical_sector_bytes==0u;
 }
 static int mount(const IfsFsHostRuntimeV2 *h, void **v, IfsFsVolumeInfoV2 *info) {
     IfsOfsSpaceV3 space={0};
