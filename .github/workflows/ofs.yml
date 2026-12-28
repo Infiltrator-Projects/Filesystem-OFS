@@ -57,6 +57,7 @@ jobs:
           bash tests/boot-file-fixtures.sh "$work"
           python3 tests/fetch-oracle.py --output "$work/oracle"
           dpkg-deb -x dist/*.deb "$work/portable"
+          sha256sum "$work/portable/System/Filesystems/OFS.so"
           for root in "$work/portable" build/native-payload; do
             bash tests/test-ofs-media.sh "$root/System/Filesystems/OFS.so" \
               "$work/oracle/amitools-0.8.1" "$work/vmlinuz" "$work/initramfs"

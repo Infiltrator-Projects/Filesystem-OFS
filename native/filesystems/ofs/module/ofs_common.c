@@ -185,6 +185,16 @@ static int guarded_probe(const IfsFsHostRuntimeV2 *h, uint32_t *variant)
     return v2_leave_operation(probe(h,variant));
 }
 
+/* One complete filesystem block must be published without a partial
+ * physical sector update. Directory-cache and long-name metadata stay
+ * attached to their original file header throughout relocation. */
+static int compatible_relocation(const OfsFs *f,const IfsFsHostRuntimeV2 *h)
+{
+    return (f->variant==0u || f->variant==2u || f->variant==4u || f->variant==6u) &&
+           f->block_bytes>=512u && f->block_bytes<=4096u &&
+           f->block_bytes==h->logical_sector_bytes &&
+           f->block_bytes==h->physical_sector_bytes;
+}
 static int mount(const IfsFsHostRuntimeV2 *h, void **v, IfsFsVolumeInfoV2 *info) {
     IfsOfsSpaceV3 space={0};
     int r,write;
@@ -214,16 +224,14 @@ static int mount(const IfsFsHostRuntimeV2 *h, void **v, IfsFsVolumeInfoV2 *info)
             OfsFs *f=&ifs_ofs_active;
             /* Never bypass a contradictory clean bitmap. Only the native
              * durable dirty marker authorizes a recovery-only session. */
-            if(f->bitmap_valid || f->block_bytes!=512u ||
-               h->logical_sector_bytes!=512u || h->physical_sector_bytes!=512u ||
-               (f->variant!=0u && f->variant!=2u)) {
+            if(f->bitmap_valid || !compatible_relocation(f,h)) {
                 (void)native_unmount();return IFS_FS_CORRUPT;
             }
             session.recovery_pending=1;
             session.mounted=1;session.writable=1;session.allocation_verified=0;
             session.handle=++session.generation;
             info->variant=f->variant;info->block_bytes=f->block_bytes;
-            info->max_name_bytes=60u;
+            info->max_name_bytes=f->variant==6u?212u:60u;
             info->total_bytes=(uint64_t)(f->blocks-f->reserved)*f->block_bytes;
             info->free_bytes=0u;
             *v=(void *)session.handle;return IFS_FS_OK;
@@ -653,7 +661,7 @@ static const IfsFsAllocationOpsV2 allocation_v2={
  * single native file header. The root's existing dirty-bitmap flag is the
  * durable recovery authority. Old data and old extension pages stay intact
  * until the header is durable; bitmap reconstruction follows reachability.
- * Initially qualified only for classic DOS0/2 and 512-byte physical media.
+ * The same native pointer table applies to DOS0, DOS2, DOS4 and DOS6.
  * A torn native header is rejected rather than guessed at during recovery. */
 typedef struct {
     uint32_t key,bytes,blocks,first,destination,reserve,list_first,lists,digest;
@@ -682,10 +690,7 @@ static int relocation_cancelled(void)
 }
 static int relocation_geometry(void)
 {
-    OfsFs *f=&ifs_ofs_active;
-    return f->block_bytes==512u && (f->variant==0u || f->variant==2u) &&
-           session.host.logical_sector_bytes==512u &&
-           session.host.physical_sector_bytes==512u;
+    return compatible_relocation(&ifs_ofs_active,&session.host);
 }
 static uint32_t relocation_crc(uint32_t crc,const uint8_t *p,uint32_t n)
 {
@@ -875,14 +880,13 @@ static int relocation_flush(OfsFs *f)
 {
     return f->io.flush(f->io.context)==0?IFS_FS_OK:IFS_FS_IO_ERROR;
 }
-static int relocation_write_check(OfsFs *f,uint32_t block,const uint8_t *raw)
+static int relocation_write_check(OfsFs *f,uint32_t block,const uint8_t *raw,uint8_t *copy)
 {
     int rc=ofs_write_block(f,block,raw);
     if(rc)return rc;
-    uint8_t copy[512];
-    if(f->io.read_at(f->io.context,(uint64_t)block*512u,copy,512u)!=0)
+    if(f->io.read_at(f->io.context,(uint64_t)block*f->block_bytes,copy,f->block_bytes)!=0)
         return IFS_FS_IO_ERROR;
-    return ofs_equal(copy,raw,512u)?IFS_FS_OK:IFS_FS_IO_ERROR;
+    return ofs_equal(copy,raw,f->block_bytes)?IFS_FS_OK:IFS_FS_IO_ERROR;
 }
 static void relocation_table(OfsFs *f,const OfsRelocationEntry *e,
                               uint8_t *table,uint32_t page)
@@ -903,11 +907,11 @@ static void relocation_table(OfsFs *f,const OfsRelocationEntry *e,
     ofs_put32(table+f->block_bytes-8u,page<e->lists?e->list_first+page:0u);
     ofs_checksum(f,table,5u);
 }
-static int relocation_one(OfsRelocationEntry *e)
+static int relocation_one(OfsRelocationEntry *e,uint8_t *header)
 {
     OfsFs *f=&ifs_ofs_active;
     OfsNode node;
-    uint8_t header[512],raw[512];
+    uint8_t *raw=header+f->block_bytes,*copy=raw+f->block_bytes;
     int rc=ofs_node(f,e->key,&node,f->scratch[5]);
     if(rc)return rc;
     if(node.type!=IFS_OFS_FILE || node.object!=e->key || node.bytes!=e->bytes)
@@ -934,13 +938,13 @@ static int relocation_one(OfsRelocationEntry *e)
         crc=relocation_crc(crc,raw+24u,ofs_word(raw,3u));
         ofs_setword(raw,4u,i+1u<e->blocks?e->destination+i+1u:0u);
         ofs_checksum(f,raw,5u);
-        rc=relocation_write_check(f,e->destination+i,raw);if(rc)goto failed;
+        rc=relocation_write_check(f,e->destination+i,raw,copy);if(rc)goto failed;
     }
     if(crc!=e->digest){rc=IFS_FS_CORRUPT;goto failed;}
     for(uint32_t page=1u;page<=e->lists;++page) {
         if(relocation_cancelled()){rc=IFS_FS_BUSY;goto failed;}
         relocation_table(f,e,raw,page);
-        rc=relocation_write_check(f,e->list_first+page-1u,raw);
+        rc=relocation_write_check(f,e->list_first+page-1u,raw,copy);
         if(rc)goto failed;
     }
     /* Barrier 2: all private data and replacement list pages are durable. */
@@ -949,7 +953,7 @@ static int relocation_one(OfsRelocationEntry *e)
     /* Barrier 3: only the stable file header switches reachability.
      * No original data or continuation block has been overwritten. */
     relocation_table(f,e,header,0u);
-    rc=relocation_write_check(f,e->key,header);if(rc)goto failed;
+    rc=relocation_write_check(f,e->key,header,copy);if(rc)goto failed;
     rc=relocation_flush(f);if(rc)goto failed;
     /* Native bitmap reconstruction validates the complete reachable graph
      * before touching allocation. It uses its own dirty/root barriers. */
@@ -975,14 +979,19 @@ static int relocation_execute(void *volume,void *opaque,uint64_t *moved)
     OfsFs *f=&ifs_ofs_active;
     IfsOfsCheckV3 report={0};
     int rc=ofs_verify(f,&report,OFS_VERIFY_FULL);if(rc)return rc;
+    /* Allocate all transfer buffers before marking the first block dirty. */
+    uint8_t *workspace=session.host.allocate(session.host.context,3u*f->block_bytes);
+    if(!workspace)return IFS_FS_NO_MEMORY;
     session.plan->executed=-1;
     for(size_t i=0u;i<session.plan->count;++i) {
         OfsRelocationEntry *e=&session.plan->entries[i];
         if(e->move) {
-            rc=relocation_one(e);if(rc)return rc;
+            rc=relocation_one(e,workspace);if(rc)break;
             *moved+=(uint64_t)e->blocks*f->block_bytes;
         }
     }
+    session.host.release(session.host.context,workspace);
+    if(rc)return rc;
     session.plan->executed=1;
     return IFS_FS_OK;
 }

@@ -15,6 +15,8 @@
 
 > **Provider format boundary.** OFS owns DOS0 (standard), DOS2 (international), DOS4 (directory cache) and DOS6 (long names) as native format modes of one provider. The corresponding FFS modes are out of scope. Native format selection does not imply that all operations in every mode are complete.
 
+The Common V2 relocation path covers DOS0, DOS2, DOS4 and DOS6 with matching filesystem, logical and physical block sizes of 512, 1024, 2048 or 4096 bytes. It preserves directory cache records and long names by keeping file headers in place. The test suite checks both relocation policies at each dirty-bitmap, data, header and bitmap repair barrier. Mixed sector geometry remains excluded from relocation.
+
 ## 1. Purpose and format scope
 
 Amiga Original File System (DOS0, DOS2, DOS4 and DOS6), distinct from FFS. This repository owns the format-specific implementation of `OFS.so` for InfiltratorOS.
