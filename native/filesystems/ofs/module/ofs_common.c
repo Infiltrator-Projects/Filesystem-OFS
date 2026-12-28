@@ -4,6 +4,7 @@
 #include "ofs_v3.h"
 #include "../core/ofs_engine.h"
 #include <infiltratr/filesystem_module_v2.h>
+#include <infiltratr/filesystem_format_choices_v2.h>
 #include <string.h>
 #include <stdatomic.h>
 
@@ -1102,10 +1103,34 @@ static int default_format_profile(IfsFsFormatProfileV2 *p)
     };
     return IFS_FS_OK;
 }
-static const IfsFsFormatProfileOpsV2 format_profile_group={
-    .header={IFS_FS_GROUP_ABI_V2,sizeof(IfsFsFormatProfileOpsV2),
-             IFS_FS_GROUP_FORMAT_PROFILE,0u,IFS_FS_FORMAT_PROFILE_DEFAULT},
-    .get_default=default_format_profile
+static int format_choice(uint32_t index,IfsFsFormatChoiceV2 *out)
+{
+    static const char names[][80]={
+        "OFS DOS0 (Standard)",
+        "OFS DOS2 (International)",
+        "OFS DOS4 (Directory cache)",
+        "OFS DOS6 (Long names)"
+    };
+    static const uint32_t variants[]={0u,2u,4u,6u};
+    if(!out || out->structure_bytes<sizeof(*out))return IFS_FS_INVALID;
+    if(index>=sizeof(variants)/sizeof(variants[0]))return IFS_FS_END;
+    *out=(IfsFsFormatChoiceV2){.structure_bytes=sizeof(*out),
+                               .profile={.structure_bytes=sizeof(out->profile)}};
+    int rc=default_format_profile(&out->profile);
+    if(rc)return rc;
+    out->profile.format_variant=variants[index];
+    out->profile.probe_variant=variants[index];
+    out->alternate_probe_variant=variants[index];
+    memcpy(out->name,names[index],sizeof(out->name));
+    return IFS_FS_OK;
+}
+static const IfsFsFormatChoicesOpsV2 format_profile_group={
+    .base={
+        .header={IFS_FS_GROUP_ABI_V2,sizeof(IfsFsFormatChoicesOpsV2),
+                 IFS_FS_GROUP_FORMAT_PROFILE,0u,IFS_FS_FORMAT_PROFILE_DEFAULT},
+        .get_default=default_format_profile
+    },
+    .get_choice=format_choice
 };
 
 static const IfsFsVolumeOpsV2 volume_v2={
@@ -1120,7 +1145,7 @@ static const IfsFsGroupHeaderV2 *query_v2(
     uint32_t id,uint32_t low,uint32_t high){
     if(low>IFS_FS_GROUP_ABI_V2||high<IFS_FS_GROUP_ABI_V2)return NULL;
     if(id==IFS_FS_GROUP_CORE)return &core_v2.header;
-    if (id == IFS_FS_GROUP_FORMAT_PROFILE) return &format_profile_group.header;
+    if (id == IFS_FS_GROUP_FORMAT_PROFILE) return &format_profile_group.base.header;
     if(id==IFS_FS_GROUP_VOLUME)return &volume_v2.header;
     if(id==IFS_FS_GROUP_DEFRAG)return &map_v2.header;
     if(id==IFS_FS_GROUP_ALLOCATION)return &allocation_v2.header;

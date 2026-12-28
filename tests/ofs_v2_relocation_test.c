@@ -2,6 +2,7 @@
  * Native Common V2 relocation on disposable memory media, with fresh
  * independent fixtures for every interrupted publication boundary. */
 #include <infiltratr/filesystem_module_v2.h>
+#include <infiltratr/filesystem_format_choices_v2.h>
 #include <dlfcn.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -124,6 +125,18 @@ int main(int argc,char **argv)
     memcpy(&entry,&symbol,sizeof(entry));
     const IfsFsModuleApiV2 *api=entry();
     if(!ifs_fs_api_v2_valid(api,"ofs"))return 1;
+    const IfsFsFormatChoicesOpsV2 *choices=ifs_fs_format_choices_v2(api);
+    if(!choices)return 1;
+    const uint32_t variants[]={0u,2u,4u,6u};
+    IfsFsFormatChoiceV2 choice={.structure_bytes=sizeof choice};
+    for(uint32_t i=0;i<4u;++i) {
+        if(choices->get_choice(i,&choice)!=IFS_FS_OK ||
+           !ifs_fs_format_choice_v2_valid(&choice) ||
+           choice.profile.format_variant!=variants[i] ||
+           choice.profile.probe_variant!=variants[i] ||
+           choice.alternate_probe_variant!=variants[i])return 1;
+    }
+    if(choices->get_choice(4u,&choice)!=IFS_FS_END)return 1;
     const IfsFsCoreOpsV2 *core=(const void *)ifs_fs_group_v2(api,IFS_FS_GROUP_CORE);
     const IfsFsVolumeOpsV2 *vol=(const void *)ifs_fs_group_v2(api,IFS_FS_GROUP_VOLUME);
     const IfsFsDefragOpsV2 *defrag=(const void *)ifs_fs_group_v2(api,IFS_FS_GROUP_DEFRAG);
