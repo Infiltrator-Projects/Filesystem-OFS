@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later
  * Common V2 interface over the canonical OFS native format engine.
  */
-#include <infiltratr/filesystem_partition_provider_v2.h>
+#include "filesystem_partition_provider_v2.h"
 #include "ofs_v3.h"
 #include "../core/ofs_engine.h"
 #include <infiltratr/filesystem_module_v2.h>
