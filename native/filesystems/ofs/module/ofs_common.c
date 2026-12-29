@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later
  * Common V2 interface over the canonical OFS native format engine.
  */
+#include <infiltratr/filesystem_partition_provider_v2.h>
 #include "ofs_v3.h"
 #include "../core/ofs_engine.h"
 #include <infiltratr/filesystem_module_v2.h>
@@ -1168,16 +1169,19 @@ static const IfsFsGroupHeaderV2 *query_v2(
     if(id==IFS_FS_GROUP_ALLOCATION)return &allocation_v2.header;
     return NULL;
 }
-static const IfsFsModuleApiV2 api_v2={
-    IFS_FS_COMMON_ABI_V2,sizeof(IfsFsModuleApiV2),"ofs",
+static const IfsPartitionModuleV2 api_v2 = {
+    {
+    IFS_FS_COMMON_ABI_V2,sizeof(IfsPartitionModuleV2),"ofs",
     IFS_FS_PROFILE_HOSTED|IFS_FS_PROFILE_FREESTANDING|IFS_FS_PROFILE_FIRMWARE,
     IFS_FS_GROUP_BIT(IFS_FS_GROUP_CORE)|
         IFS_FS_GROUP_BIT(IFS_FS_GROUP_VOLUME)
         | IFS_FS_GROUP_BIT(IFS_FS_GROUP_FORMAT_PROFILE)|
         IFS_FS_GROUP_BIT(IFS_FS_GROUP_DEFRAG)|
         IFS_FS_GROUP_BIT(IFS_FS_GROUP_ALLOCATION),query_v2
+},
+    IFS_PARTITION_PROVIDER_V2
 };
 __attribute__((visibility("default")))
 const IfsFsModuleApiV2 *infiltrator_filesystem_api_v2(void){
-    return &api_v2;
+    return &api_v2.base;
 }
