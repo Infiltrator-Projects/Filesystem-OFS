@@ -56,9 +56,9 @@ build_deb() {
   require_standalone_driver "$so" || return 1
   bash tests/check-single-driver.sh "$so"
   bash standalone/build.sh --inspect-only --output "$so"
-  c++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror standalone/manual.cpp -o "$work/ofs-manual"
   local pdf="$stage/System/Resources/Documentation/$repository.pdf"
-  "$work/ofs-manual" docs/OFS.pdfstreams "$pdf" "$version"
+  install -m 0644 "docs/OFS.pdf" "$pdf"
+  cmp "docs/OFS.pdf" "$pdf"
   test "$(head -c 5 "$pdf")" = '%PDF-'
   local source_hash=$(revision)
   [[ $source_hash =~ ^[0-9a-f]{40}$ ]] || { echo 'Invalid source revision' >&2; return 1; }
