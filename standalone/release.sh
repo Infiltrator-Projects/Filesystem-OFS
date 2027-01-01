@@ -5,7 +5,7 @@ set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
 caller=$(pwd -P)
 cd "$root"
-package=infiltrator-filesystem-ofs
+package=filesystem-ofs
 module=OFS.so
 repository=Filesystem-OFS
 version=$(tr -d '\r\n' < VERSION)
@@ -30,9 +30,7 @@ check_tools() {
     [[ $(dpkg-query -W -f='${Status}' "$cmd" 2>/dev/null || true) == 'install ok installed' ]] || missing=1
   done
   if ((missing)); then
-    [[ $1 == install ]] || { echo 'Missing native OFS build prerequisites' >&2; exit 1; }
-    if ((EUID != 0)); then sudo apt-get update; sudo apt-get install -y --no-install-recommends build-essential binutils cmake git dpkg-dev;
-    else apt-get update; apt-get install -y --no-install-recommends build-essential binutils cmake git dpkg-dev; fi
+    exit 1
   fi
 }
 require_standalone_driver() {

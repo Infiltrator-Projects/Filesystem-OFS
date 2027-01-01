@@ -7,7 +7,7 @@ import sys
 import tempfile
 
 from types import SimpleNamespace
-fsbuild = SimpleNamespace(REPO='Filesystem-OFS', NAME='OFS.so', PDF=Path('docs/OFS.pdf'), PACKAGE='infiltrator-filesystem-ofs')
+fsbuild = SimpleNamespace(REPO='Filesystem-OFS', NAME='OFS.so', PDF=Path('docs/OFS.pdf'), PACKAGE='filesystem-ofs')
 
 package = Path(sys.argv[1]).resolve()
 with tempfile.TemporaryDirectory(prefix="filesystem-flat-upgrade-") as temporary:
