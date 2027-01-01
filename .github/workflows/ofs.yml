@@ -57,12 +57,12 @@ jobs:
           bash tests/boot-file-fixtures.sh "$work"
           python3 tests/fetch-oracle.py --output "$work/oracle"
           dpkg-deb -x dist/*.deb "$work/portable"
-          sha256sum "$work/portable/System/Filesystems/OFS.so"
+          sha256sum "$work/portable/System/Libraries/Filesystems/OFS.so"
           cc -std=c11 -O2 -Wall -Wextra -Werror -Isrc/infiltratr-common/include \
             tests/ofs_v2_relocation_test.c -ldl -o "$work/geometry"
           for root in "$work/portable" build/native-payload; do
-            "$work/geometry" "$root/System/Filesystems/OFS.so"
-            bash tests/test-ofs-media.sh "$root/System/Filesystems/OFS.so" \
+            "$work/geometry" "$root/System/Libraries/Filesystems/OFS.so"
+            bash tests/test-ofs-media.sh "$root/System/Libraries/Filesystems/OFS.so" \
               "$work/oracle/amitools-0.8.1" "$work/vmlinuz" "$work/initramfs"
           done
       - uses: actions/upload-artifact@v4
@@ -112,7 +112,7 @@ jobs:
           mkdir -p build/release-check
           dpkg-deb -x dist/*.deb build/release-check
           test "$(find build/release-check -type f | wc -l)" = 2
-          test -s build/release-check/System/Filesystems/OFS.so
+          test -s build/release-check/System/Libraries/Filesystems/OFS.so
           if gh release view "$tag" >/dev/null 2>&1; then
             echo "Immutable $tag already exists; no release update required."
             exit 0
