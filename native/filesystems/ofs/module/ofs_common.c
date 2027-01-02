@@ -1094,17 +1094,30 @@ static const IfsFsDefragOpsV2 map_v2={
 };
 __attribute__((used,section(".ifsmeta")))
 static const char identity_v2[]="IFS-MODULE:ofs:common2";
-static const IfsFsCoreOpsV2 core_v2={
-    .header={IFS_FS_GROUP_ABI_V2,sizeof(IfsFsCoreOpsV2),
-       IFS_FS_GROUP_CORE,0u,
-       IFS_FS_CORE_PROBE|IFS_FS_CORE_MOUNT|IFS_FS_CORE_STAT|
-       IFS_FS_CORE_LIST|IFS_FS_CORE_READ|IFS_FS_CORE_WRITE|
-       IFS_FS_CORE_CREATE|IFS_FS_CORE_REMOVE|IFS_FS_CORE_RENAME|
-       IFS_FS_CORE_TRUNCATE},
-    .probe=guarded_probe,.mount=guarded_mount,.unmount=guarded_unmount,
-    .stat=guarded_stat_path,.directory_entry=guarded_nth,
-    .read=guarded_read_file,.write=guarded_write_file,.create=guarded_create_path,
-    .remove=guarded_remove_path,.rename=guarded_rename_path,.truncate=guarded_resize_path
+#include "filesystem_identity_v2.h"
+
+static int identify_format_v2(const IfsFsHostRuntimeV2 *h)
+{
+    uint8_t b[4];
+    int rc = ifs_id_read(h, 0u, b, sizeof b);
+    if (rc) return rc;
+    return ifs_id_bytes(b, "DOS", 3) && b[3] <= 6u && !(b[3] & 1u) ? IFS_FS_OK : IFS_FS_NOT_FOUND;
+}
+
+static const IfsFsIdentityCoreV2 core_v2={
+    {
+        .header={IFS_FS_GROUP_ABI_V2,sizeof(IfsFsIdentityCoreV2),
+           IFS_FS_GROUP_CORE,0u,
+           IFS_FS_CORE_PROBE|IFS_FS_CORE_MOUNT|IFS_FS_CORE_STAT|
+           IFS_FS_CORE_LIST|IFS_FS_CORE_READ|IFS_FS_CORE_WRITE|
+           IFS_FS_CORE_CREATE|IFS_FS_CORE_REMOVE|IFS_FS_CORE_RENAME|
+           IFS_FS_CORE_TRUNCATE},
+        .probe=guarded_probe,.mount=guarded_mount,.unmount=guarded_unmount,
+        .stat=guarded_stat_path,.directory_entry=guarded_nth,
+        .read=guarded_read_file,.write=guarded_write_file,.create=guarded_create_path,
+        .remove=guarded_remove_path,.rename=guarded_rename_path,.truncate=guarded_resize_path
+    },
+    IFS_FS_IDENTITY_TAG_V2, identify_format_v2
 };
 /* Describe the canonical hosted format. Formatting still checks
  * the actual host layout, sector size, alignment and write lease. */
@@ -1162,7 +1175,7 @@ static const IfsFsVolumeOpsV2 volume_v2={
 static const IfsFsGroupHeaderV2 *query_v2(
     uint32_t id,uint32_t low,uint32_t high){
     if(low>IFS_FS_GROUP_ABI_V2||high<IFS_FS_GROUP_ABI_V2)return NULL;
-    if(id==IFS_FS_GROUP_CORE)return &core_v2.header;
+    if(id==IFS_FS_GROUP_CORE)return &core_v2.base.header;
     if (id == IFS_FS_GROUP_FORMAT_PROFILE) return &format_profile_group.base.header;
     if(id==IFS_FS_GROUP_VOLUME)return &volume_v2.header;
     if(id==IFS_FS_GROUP_DEFRAG)return &map_v2.header;
